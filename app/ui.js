@@ -782,10 +782,16 @@
 
     Promise.resolve(D.init()).then(function (res) {
       if (!res || !res.ok) {
-        renderStatus({
-          state: "error",
-          message: "Sin conexión con la base de datos. Abre esta página desde tu cuenta de Claude para sincronizar entre dispositivos."
-        });
+        // Si la capa de datos ya explicó qué pasa (falta configuración, no hay
+        // sesión…), se respeta su mensaje; solo se pone uno genérico si calló.
+        var bar = $("status-bar");
+        var alreadyExplained = bar && !bar.hidden && String(bar.textContent || "").trim();
+        if (!alreadyExplained) {
+          renderStatus({
+            state: "error",
+            message: "Sin conexión con la base de datos. No se pueden cargar ni guardar tus hábitos."
+          });
+        }
         state.canWrite = false;
         applyWritePermission();
         render();
