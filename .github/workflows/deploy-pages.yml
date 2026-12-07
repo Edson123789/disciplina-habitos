@@ -1,7 +1,9 @@
 # Publica la web en GitHub Pages en cada push a main.
 #
-# `configure-pages` con enablement: true activa Pages la primera vez,
-# así no hace falta tocar nada en Settings.
+# Requiere haber elegido una vez, en Settings → Pages → Build and deployment,
+# la fuente "GitHub Actions". El token de Actions no puede activar Pages por
+# su cuenta ("Resource not accessible by integration"), por eso ese clic
+# inicial es manual.
 
 name: Deploy to GitHub Pages
 
@@ -28,10 +30,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Activar y configurar Pages
+      - name: Configurar Pages
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
 
       - name: Empaquetar el sitio
         uses: actions/upload-pages-artifact@v3
