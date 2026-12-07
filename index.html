@@ -431,15 +431,22 @@
     <p class="auth__brand"><span aria-hidden="true">◆</span> Disciplina</p>
     <h1 class="auth__title">Entra con tu correo</h1>
     <p class="auth__text">
-      Te enviamos un enlace de un solo uso. Sin contraseñas.
-      Úsalo en cada dispositivo donde quieras ver tus hábitos.
+      Entra con tu correo y contraseña. La primera vez, pulsa
+      «Crear cuenta»; después basta con entrar.
     </p>
     <form id="auth-form" class="auth__form">
       <label class="sr-only" for="auth-email">Correo electrónico</label>
       <input id="auth-email" class="input" type="email" required autocomplete="email"
              inputmode="email" placeholder="tucorreo@ejemplo.com">
-      <button class="btn btn--accent" type="submit">Enviar enlace</button>
+      <label class="sr-only" for="auth-password">Contraseña</label>
+      <input id="auth-password" class="input" type="password" required minlength="8"
+             autocomplete="current-password" placeholder="Contraseña (mínimo 8)">
+      <button id="auth-signin" class="btn btn--accent" type="submit">Entrar</button>
     </form>
+    <div class="auth__alt">
+      <button id="auth-signup" class="auth__link" type="button">Crear cuenta</button>
+      <button id="auth-magic" class="auth__link" type="button">Enviarme un enlace</button>
+    </div>
     <p id="auth-message" class="auth__message" role="status" aria-live="polite"></p>
   </div>
 </div>

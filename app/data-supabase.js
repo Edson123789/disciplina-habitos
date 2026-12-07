@@ -106,15 +106,87 @@
     node.classList.toggle("is-error", !!isError);
   }
 
+  // Traduce los mensajes de error de Supabase, que llegan siempre en inglés.
+  function authError(message) {
+    var m = String(message || "");
+    if (/Invalid login credentials/i.test(m)) {
+      return "Correo o contraseña incorrectos. Si es tu primera vez, pulsa «Crear cuenta».";
+    }
+    if (/User already registered/i.test(m)) {
+      return "Esa cuenta ya existe. Pulsa «Entrar».";
+    }
+    if (/email rate limit exceeded|over_email_send_rate_limit/i.test(m)) {
+      return "Supabase limita los correos de prueba a unos pocos por hora. Entra con contraseña en vez del enlace.";
+    }
+    if (/Password should be at least/i.test(m)) {
+      return "La contraseña necesita al menos 8 caracteres.";
+    }
+    if (/Email not confirmed/i.test(m)) {
+      return "Falta confirmar el correo. Desactiva «Confirm email» en Supabase (Authentication → Providers → Email).";
+    }
+    return m;
+  }
+
+  function credentials() {
+    var email = document.getElementById("auth-email");
+    var pass = document.getElementById("auth-password");
+    return {
+      email: String((email && email.value) || "").trim(),
+      password: String((pass && pass.value) || "")
+    };
+  }
+
   function wireAuthForm() {
     var form = document.getElementById("auth-form");
     var email = document.getElementById("auth-email");
     var out = document.getElementById("btn-signout");
+    var signup = document.getElementById("auth-signup");
+    var magic = document.getElementById("auth-magic");
 
+    // Entrar con correo y contraseña: no envía ningún correo, así que no
+    // depende del servidor de pruebas de Supabase ni de su límite por hora.
     if (form && !form.getAttribute("data-wired")) {
       form.setAttribute("data-wired", "1");
       form.addEventListener("submit", function (ev) {
         ev.preventDefault();
+        var c = credentials();
+        if (!c.email || !c.password) { authMessage("Escribe tu correo y tu contraseña.", true); return; }
+        authMessage("Entrando…", false);
+        client.auth.signInWithPassword({ email: c.email, password: c.password })
+          .then(function (res) {
+            if (res && res.error) authMessage(authError(res.error.message), true);
+            else location.reload();
+          });
+      });
+    }
+
+    // Crear la cuenta la primera vez. Si "Confirm email" está desactivado en
+    // Supabase, la sesión llega en el acto y entramos directo.
+    if (signup && !signup.getAttribute("data-wired")) {
+      signup.setAttribute("data-wired", "1");
+      signup.addEventListener("click", function () {
+        var c = credentials();
+        if (!c.email || c.password.length < 8) {
+          authMessage("Escribe tu correo y una contraseña de 8 caracteres o más.", true);
+          return;
+        }
+        authMessage("Creando la cuenta…", false);
+        client.auth.signUp({
+          email: c.email,
+          password: c.password,
+          options: { emailRedirectTo: location.href.split("#")[0] }
+        }).then(function (res) {
+          if (res && res.error) { authMessage(authError(res.error.message), true); return; }
+          if (res.data && res.data.session) location.reload();
+          else authMessage("Cuenta creada. Revisa tu correo para confirmarla y luego pulsa «Entrar».", false);
+        });
+      });
+    }
+
+    // Enlace mágico, como alternativa.
+    if (magic && !magic.getAttribute("data-wired")) {
+      magic.setAttribute("data-wired", "1");
+      magic.addEventListener("click", function () {
         var value = String((email && email.value) || "").trim();
         if (!value) { authMessage("Escribe tu correo.", true); return; }
         authMessage("Enviando el enlace…", false);
@@ -122,11 +194,8 @@
           email: value,
           options: { emailRedirectTo: location.href.split("#")[0] }
         }).then(function (res) {
-          if (res && res.error) {
-            authMessage("No se pudo enviar: " + res.error.message, true);
-          } else {
-            authMessage("Listo. Te llegó un enlace a " + value + ". Ábrelo en este dispositivo.", false);
-          }
+          if (res && res.error) authMessage(authError(res.error.message), true);
+          else authMessage("Listo. Te llegó un enlace a " + value + ". Ábrelo en este dispositivo.", false);
         });
       });
     }

@@ -1492,3 +1492,28 @@ button.grid-row__name:hover { color: var(--accent); }
   color: var(--text-dim);
 }
 @media (max-width: 760px) { .topbar__who { display: none; } }
+
+/* Enlaces secundarios de la tarjeta de acceso (crear cuenta, enlace mágico). */
+.auth__alt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 14px;
+}
+.auth__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--text-dim);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.auth__link:hover { color: var(--accent); }
+.auth__link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
