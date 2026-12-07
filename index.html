@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="Seguimiento mensual de hábitos y actividades. Convierte la disciplina en un juego.">
+<title>Disciplina · Seguimiento de hábitos</title>
+<link rel="stylesheet" href="app/styles.css">
+</head>
+<body>
+
+<div id="app" class="app">
+
+  <a class="skip-link" href="#grid-section">Saltar a la rejilla de hábitos</a>
+
+  <!-- ============================================================
+       CABECERA
+       ============================================================ -->
+  <header class="topbar">
+    <div class="topbar__brand">
+      <span class="topbar__mark" aria-hidden="true">◆</span>
+      <span class="topbar__brand-text">Disciplina</span>
+    </div>
+
+    <div class="topbar__month">
+      <button id="btn-prev-month" class="btn btn--icon" type="button" aria-label="Mes anterior">
+        <span aria-hidden="true">◀</span>
+      </button>
+
+      <div class="month">
+        <h1 id="month-title" class="month__name">—</h1>
+        <p class="month__sub">
+          <span class="month__kicker">Seguimiento de hábitos</span>
+          <span id="month-year" class="month__year">—</span>
+        </p>
+      </div>
+
+      <button id="btn-next-month" class="btn btn--icon" type="button" aria-label="Mes siguiente">
+        <span aria-hidden="true">▶</span>
+      </button>
+    </div>
+
+    <div class="topbar__actions">
+      <button id="btn-today" class="btn" type="button">Hoy</button>
+      <!-- El icono visible lo decide el CSS según :root[data-theme]:
+           ui.js solo actualiza aria-pressed y aria-label. -->
+      <button id="btn-theme" class="btn btn--icon" type="button"
+              aria-label="Cambiar a tema claro" aria-pressed="false">
+        <span class="btn__icon btn__icon--moon" aria-hidden="true">🌙</span>
+        <span class="btn__icon btn__icon--sun" aria-hidden="true">☀️</span>
+      </button>
+      <button id="btn-add-habit" class="btn btn--accent" type="button">
+        <span aria-hidden="true">＋</span> Nuevo hábito
+      </button>
+      <span id="auth-who" class="topbar__who" title="Sesión iniciada"></span>
+      <button id="btn-signout" class="btn btn--icon" type="button" aria-label="Cerrar sesión" title="Cerrar sesión">
+        <span aria-hidden="true">⎋</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Franja de estado (cargando / lento / solo lectura / sin conexión).
+       Oculta por defecto con [hidden]. ui.js añade .is-warn o .is-error y
+       escribe el mensaje, bien en [data-role="text"], bien en la franja
+       entera: el punto indicador lo pinta el CSS con ::before y sobrevive
+       a las dos formas. -->
+  <div id="status-bar" class="status-bar" role="status" aria-live="polite" hidden>
+    <span class="status-bar__text" data-role="text">Cargando tus datos…</span>
+  </div>
+
+  <!-- ============================================================
+       CUERPO: rejilla + gráfico  |  panel lateral
+       ============================================================ -->
+  <main class="layout">
+
+    <div class="layout__main">
+
+      <!-- ---------- Rejilla hábitos × días ---------- -->
+      <section id="grid-section" class="card card--grid" aria-labelledby="grid-title">
+        <div class="card__head">
+          <h2 id="grid-title" class="card__title">Hábitos diarios</h2>
+          <p class="card__hint">Pulsa una casilla (o Espacio con el teclado) para marcar el día</p>
+        </div>
+
+        <!-- Un ÚNICO contenedor con scroll horizontal envuelve la cabecera y el
+             cuerpo: la cabecera scrollea en sincronía sin una línea de
+             JavaScript, y la columna de etiquetas queda fija con position:sticky. -->
+        <div class="grid-scroll" tabindex="0" role="group" aria-labelledby="grid-title">
+
+          <!-- CABECERA — dos filas, las repinta ui.js:
+               Fila 1 (semanas): .grid-head__label--weeks fija + un .week-group por
+                 semana. El ancho del grupo lo calcula el CSS a partir de --days:
+                   group.style.setProperty("--days", week.days.length)
+                 (también acepta --span como alias).
+               Fila 2 (días): .grid-head__label fija + un .day-head por día:
+                   <div class="day-head is-week-start is-weekend is-today">
+                     <span class="day-head__letter">L</span>
+                     <span class="day-head__num">1</span>
+                   </div>
+               .is-week-start en el primer día de cada semana pinta el borde
+               izquierdo más marcado. -->
+          <div id="grid-head" class="grid-head">
+            <div class="grid-head__row grid-head__row--weeks">
+              <div class="grid-head__label grid-head__label--weeks" aria-hidden="true"></div>
+            </div>
+            <div class="grid-head__row grid-head__row--days">
+              <div class="grid-head__label" aria-hidden="true">Hábito / Día</div>
+            </div>
+          </div>
+
+          <!-- CUERPO — un .grid-row por hábito, con --habit-color en la fila:
+               <div class="grid-row" data-habit-id="h_x" style="--habit-color:#22c55e">
+                 <div class="grid-row__label">
+                   <span class="grid-row__index">1</span>
+                   <span class="grid-row__emoji" aria-hidden="true">💪</span>
+                   <span class="grid-row__name">Entrenar en el Gym</span>
+                   <button class="grid-row__edit" type="button" aria-label="Editar hábito">⋯</button>
+                   <button class="grid-row__edit grid-row__move" type="button" aria-label="Subir hábito">▲</button>
+                   <button class="grid-row__edit grid-row__move" type="button" aria-label="Bajar hábito">▼</button>
+                 </div>
+                 <button type="button" class="cell is-done" aria-pressed="true"></button> …
+               </div>
+               Estados de celda: .is-done .is-today .is-future .is-weekend
+               .is-week-start (y .is-missed si algún día quieres marcar en rojo
+               los días fallados). Las celdas pueden ir sueltas en la fila o
+               envueltas en un .grid-track: el CSS soporta las dos formas. -->
+          <div id="grid-body" class="grid-body">
+            <p class="empty-state empty-state--grid">
+              <span class="empty-state__icon" aria-hidden="true">🗓️</span>
+              <span class="empty-state__title">Tu mes está en blanco</span>
+              <span class="empty-state__text">Crea tu primer hábito con «Nuevo hábito» y empieza a llenar casillas.</span>
+            </p>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ---------- Gráfico de barras: progreso diario ---------- -->
+      <section class="card card--chart" aria-labelledby="chart-title">
+        <div class="card__head">
+          <h2 id="chart-title" class="card__title">Progreso diario en porcentaje</h2>
+          <p class="card__hint">Porcentaje de hábitos cumplidos cada día</p>
+        </div>
+
+        <div class="chart">
+          <div class="chart__scale" aria-hidden="true">
+            <span class="chart__tick">100%</span>
+            <span class="chart__tick">50%</span>
+            <span class="chart__tick">0%</span>
+          </div>
+          <div class="chart__plot">
+            <!-- Línea de referencia al 100 % y guía al 50 % -->
+            <div class="chart__line chart__line--100" aria-hidden="true"></div>
+            <div class="chart__line chart__line--50" aria-hidden="true"></div>
+            <!-- ui.js: un <div class="chart-bar"> por día, con la altura en --h:
+                   bar.style.setProperty("--h", "62%");
+                 Clases opcionales en la barra: .is-today, .is-future.
+                 Para el eje hay dos formas, las dos estiladas:
+                   a) bar.dataset.day = "7"  → el CSS imprime la etiqueta en el
+                      día 1 y cada 5 días, sin tocar el DOM;
+                   b) envolver cada barra en <div class="chart-col"> y añadir
+                      un <span class="chart-bar__label">7</span> (vacío cuando
+                      no toque etiqueta). -->
+            <div id="daily-chart" class="chart__bars" role="img"
+                 aria-label="Gráfico de barras del porcentaje de cumplimiento por día del mes"></div>
+          </div>
+        </div>
+      </section>
+
+    </div><!-- /layout__main -->
+
+    <aside class="layout__side">
+
+      <!-- ---------- Resumen del mes ---------- -->
+      <section class="card card--summary" aria-labelledby="summary-title">
+        <div class="card__head">
+          <h2 id="summary-title" class="card__title">Resumen del mes</h2>
+        </div>
+
+        <div class="summary">
+          <div class="ring-wrap">
+            <!-- ANILLO DE PROGRESO
+                 r = 50  →  circunferencia = 2 · π · 50 = 314.159265  (314.16)
+                 ui.js solo cambia stroke-dashoffset:
+                   offset = 314.16 * (1 - percent / 100)
+                 dasharray ya vale 314.16 y el trazo arranca arriba (rotado en CSS). -->
+            <svg id="ring-progress" class="ring" viewBox="0 0 120 120" role="img"
+                 aria-labelledby="ring-title">
+              <title id="ring-title">Progreso total del mes</title>
+              <circle class="ring__track" cx="60" cy="60" r="50"></circle>
+              <circle id="ring-value" class="ring__value" cx="60" cy="60" r="50"
+                      stroke-dasharray="314.16" stroke-dashoffset="314.16"></circle>
+            </svg>
+            <div class="ring-center">
+              <strong id="stat-percent" class="ring-center__pct">0%</strong>
+              <span class="ring-center__label">cumplido</span>
+            </div>
+          </div>
+
+          <ul class="stats">
+            <li class="stat stat--streak">
+              <span class="stat__icon" aria-hidden="true">🔥</span>
+              <span class="stat__body">
+                <strong id="stat-streak" class="stat__value">0</strong>
+                <span class="stat__label">Racha perfecta</span>
+              </span>
+            </li>
+            <li class="stat">
+              <span class="stat__body">
+                <strong id="stat-done" class="stat__value">0</strong>
+                <span class="stat__label">Cumplidas</span>
+              </span>
+            </li>
+            <li class="stat">
+              <span class="stat__body">
+                <strong id="stat-total" class="stat__value">0</strong>
+                <span class="stat__label">Posibles</span>
+              </span>
+            </li>
+            <li class="stat">
+              <span class="stat__icon" aria-hidden="true">★</span>
+              <span class="stat__body">
+                <strong id="stat-perfect" class="stat__value">0</strong>
+                <span class="stat__label">Días perfectos</span>
+              </span>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ---------- Progreso general por hábito ---------- -->
+      <section class="card" aria-labelledby="progress-title">
+        <div class="card__head">
+          <h2 id="progress-title" class="card__title">Progreso general</h2>
+        </div>
+
+        <!-- ui.js: un <li class="progress-item"> por hábito, con --habit-color:
+               <li class="progress-item" style="--habit-color:#f59e0b">
+                 <div class="progress-item__head">
+                   <span class="progress-item__name">
+                     <span class="progress-item__emoji" aria-hidden="true">💪</span>
+                     <span class="progress-item__text">Entrenar en el Gym</span>
+                   </span>
+                   <span class="progress-item__pct">62%</span>
+                 </div>
+                 <div class="bar"><div class="bar__fill" style="--w:62%"></div></div>
+                 <div class="progress-item__meta">18 / 29 días · racha 4 🔥</div>
+               </li>
+             El relleno lee su ancho de --w (y su color de --habit-color, en el
+             propio relleno o heredado).
+             También está estilada la variante plana, sin envoltorio __head:
+               <div class="progress-row">
+                 <div class="progress-row__name">
+                   <span class="progress-row__emoji">💪</span>
+                   <span class="progress-row__text">Entrenar en el Gym</span>
+                 </div>
+                 <div class="bar"><div class="bar__fill" style="--w:62%"></div></div>
+                 <div class="progress-row__pct">62%</div>
+                 <div class="progress-row__count">18 / 29</div>
+                 <div class="progress-row__streak">🔥 4</div>
+               </div>
+             Ahí el CSS coloca las piezas por áreas, así que el orden del DOM
+             no importa (y «días» lo añade el propio CSS tras la cuenta). -->
+        <div id="habit-progress" class="progress-list">
+          <div class="empty-state">
+            <span class="empty-state__icon" aria-hidden="true">📊</span>
+            <span class="empty-state__title">Nada que medir todavía</span>
+            <span class="empty-state__text">Cuando tengas hábitos, aquí verás el porcentaje y los días cumplidos de cada uno.</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- Objetivos del mes ---------- -->
+      <section class="card" aria-labelledby="goals-title">
+        <div class="card__head">
+          <h2 id="goals-title" class="card__title">Objetivos del mes en curso</h2>
+        </div>
+
+        <!-- ui.js: un <li class="goal"> por objetivo (con .is-done si está cumplido):
+               <li class="goal is-done" data-goal-id="g_1">
+                 <input class="goal__check" type="checkbox" id="goal-g_1" checked>
+                 <label class="goal__text" for="goal-g_1">Terminar un libro</label>
+                 <button class="goal__del" type="button" aria-label="Eliminar objetivo">✕</button>
+               </li> -->
+        <ul id="goals-list" class="goals">
+          <li class="empty-state">
+            <span class="empty-state__icon" aria-hidden="true">🎯</span>
+            <span class="empty-state__title">Sin objetivos este mes</span>
+            <span class="empty-state__text">Escribe abajo lo que quieres lograr y pulsa «Añadir».</span>
+          </li>
+        </ul>
+
+        <!-- Sin <form> a propósito: así nada puede recargar la página.
+             ui.js: click en #btn-add-goal y tecla Enter en #goal-input. -->
+        <div class="goal-add">
+          <label class="sr-only" for="goal-input">Nuevo objetivo del mes</label>
+          <input id="goal-input" class="input" type="text" maxlength="140" autocomplete="off"
+                 placeholder="Terminar la lectura de un libro">
+          <button id="btn-add-goal" class="btn btn--accent" type="button">Añadir</button>
+        </div>
+      </section>
+
+      <!-- ---------- Notas ---------- -->
+      <section class="card" aria-labelledby="notes-title">
+        <div class="card__head">
+          <h2 id="notes-title" class="card__title">Notas</h2>
+          <p class="card__hint">Se guardan junto al mes</p>
+        </div>
+        <label class="sr-only" for="notes-input">Notas del mes</label>
+        <textarea id="notes-input" class="notes" rows="4"
+                  placeholder="Qué funcionó, qué no, cómo te sentiste este mes…"></textarea>
+      </section>
+
+    </aside><!-- /layout__side -->
+  </main>
+
+  <footer class="footer">
+    <p>Convierte la disciplina en un juego. Un día marcado a la vez.</p>
+  </footer>
+
+</div><!-- /#app -->
+
+<!-- ============================================================
+     DIÁLOGO DE HÁBITO
+     ============================================================
+     <dialog> nativo, cerrado por defecto; ui.js lo abre con showModal().
+     Botones:
+       #habit-save    → submit del formulario (returnValue "save")
+       #habit-cancel  → submit con formnovalidate (returnValue "cancel"), así
+                        el <dialog> se cierra solo y ui.js lo distingue con
+                        event.submitter
+       #habit-delete  → type="button": lo gobierna ui.js (pide confirmación
+                        reescribiendo el texto del propio botón) y se oculta
+                        con [hidden] al crear un hábito nuevo
+     CÓMO LEER EL COLOR ELEGIDO:
+       var color = document.querySelector('#habit-dialog input[name="habit-color"]:checked').value;
+       // -> "#22c55e"
+     CÓMO PRESELECCIONARLO al editar:
+       var r = document.querySelector('#habit-dialog input[name="habit-color"][value="' + color + '"]');
+       if (r) r.checked = true;
+     Los 8 valores son exactamente AppLogic.PALETTE, en su mismo orden. Si la
+     paleta cambiara, hay que reescribir el value de cada radio y su regla de
+     color en styles.css (sección 12). -->
+<dialog id="habit-dialog" class="dialog" aria-labelledby="habit-dialog-title">
+  <form id="habit-form" class="dialog__form" method="dialog">
+    <h2 id="habit-dialog-title" class="dialog__title">Nuevo hábito</h2>
+
+    <div class="field">
+      <label class="field__label" for="habit-name">Nombre</label>
+      <input id="habit-name" name="habit-name" class="input" type="text"
+             maxlength="80" required autocomplete="off" placeholder="Entrenar en el Gym">
+      <p class="field__hint">Hasta 80 caracteres.</p>
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="habit-emoji">Emoji</label>
+      <input id="habit-emoji" name="habit-emoji" class="input input--emoji" type="text"
+             maxlength="4" autocomplete="off" placeholder="💪" aria-describedby="habit-emoji-hint">
+      <p id="habit-emoji-hint" class="field__hint">Opcional. Un solo emoji.</p>
+    </div>
+
+    <fieldset id="habit-color" class="colors">
+      <legend class="field__label">Color</legend>
+      <div class="colors__grid">
+        <label class="swatch">
+          <input type="radio" name="habit-color" value="#22c55e" checked>
+          <span class="swatch__dot" aria-hidden="true"></span>
+          <span class="sr-only">Verde</span>
+        </label>
+        <label class="swatch">
+          <input type="radio" name="habit-color" value="#f59e0b">
+          <span class="swatch__dot" aria-hidden="true"></span>
+          <span class="sr-only">Ámbar</span>
+        </label>
+        <label class="swatch">
+          <input type="radio" name="habit-color" value="#ef4444">
+          <span class="swatch__dot" aria-hidden="true"></span>
+          <span class="sr-only">Rojo</span>
+        </label>
+        <label class="swatch">
+          <input type="radio" name="habit-color" value="#3b82f6">
+          <span class="swatch__dot" aria-hidden="true"></span>
+          <span class="sr-only">Azul</span>
+        </label>
+        <label class="swatch">
+          <input type="radio" name="habit-color" value="#8b5cf6">
+          <span class="swatch__dot" aria-hidden="true"></span>
+          <span class="sr-only">Violeta</span>
+        </label>
+        <label class="swatch">
+          <input type="radio" name="habit-color" value="#ec4899">
+          <span class="swatch__dot" aria-hidden="true"></span>
+          <span class="sr-only">Rosa</span>
+        </label>
+        <label class="swatch">
+          <input type="radio" name="habit-color" value="#14b8a6">
+          <span class="swatch__dot" aria-hidden="true"></span>
+          <span class="sr-only">Turquesa</span>
+        </label>
+        <label class="swatch">
+          <input type="radio" name="habit-color" value="#94a3b8">
+          <span class="swatch__dot" aria-hidden="true"></span>
+          <span class="sr-only">Gris azulado</span>
+        </label>
+      </div>
+    </fieldset>
+
+    <div class="dialog__actions">
+      <button id="habit-delete" class="btn btn--danger" type="button" value="delete">Eliminar</button>
+      <span class="dialog__spacer"></span>
+      <button id="habit-cancel" class="btn" type="submit" value="cancel" formnovalidate>Cancelar</button>
+      <button id="habit-save" class="btn btn--accent" type="submit" value="save">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Aviso efímero: invisible mientras no tenga la clase .is-visible.
+     ui.js escribe el texto en [data-role="text"] y añade o quita .is-visible. -->
+<div id="toast" class="toast" role="status" aria-live="polite">
+  <span class="toast__text" data-role="text"></span>
+</div>
+
+<!-- ============================================================
+     ACCESO
+     Se muestra solo mientras no hay sesión. El enlace mágico llega
+     por correo; al abrirlo, la página vuelve a cargar ya con sesión.
+     ============================================================ -->
+<div id="auth-overlay" class="auth" hidden>
+  <div class="auth__card">
+    <p class="auth__brand"><span aria-hidden="true">◆</span> Disciplina</p>
+    <h1 class="auth__title">Entra con tu correo</h1>
+    <p class="auth__text">
+      Te enviamos un enlace de un solo uso. Sin contraseñas.
+      Úsalo en cada dispositivo donde quieras ver tus hábitos.
+    </p>
+    <form id="auth-form" class="auth__form">
+      <label class="sr-only" for="auth-email">Correo electrónico</label>
+      <input id="auth-email" class="input" type="email" required autocomplete="email"
+             inputmode="email" placeholder="tucorreo@ejemplo.com">
+      <button class="btn btn--accent" type="submit">Enviar enlace</button>
+    </form>
+    <p id="auth-message" class="auth__message" role="status" aria-live="polite"></p>
+  </div>
+</div>
+
+<!-- Cliente de Supabase v2.120.0, incluido en el repo para no depender de un CDN. -->
+<script src="app/vendor/supabase.js"></script>
+<script src="app/config.js"></script>
+<script src="app/logic.js"></script>
+<script src="app/data-supabase.js"></script>
+<script src="app/ui.js"></script>
+</body>
+</html>

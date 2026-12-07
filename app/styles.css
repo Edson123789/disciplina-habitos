@@ -1,0 +1,1494 @@
+/* =====================================================================
+   DISCIPLINA · Seguimiento de hábitos
+   Hoja de estilos única. Sin dependencias externas, sin fuentes remotas.
+
+   Las clases que pinta ui.js son la referencia: .grid-head__row / .grid-track /
+   .grid-row__label / .cell / .chart-col / .chart-bar / .progress-row / .goal.
+   Se incluyen alias para las variantes documentadas en el SPEC (.day-head,
+   .week-group, .progress-item, --days) para que ambos cableados funcionen.
+
+   Orden: 1 tokens · 2 base · 3 botones y campos · 4 estructura · 5 estado
+          6 resumen · 7 gráfico · 8 rejilla · 9 progreso · 10 objetivos
+          11 notas · 12 diálogo · 13 vacíos · 14 responsive · 15 utilidades
+   ===================================================================== */
+
+/* ---------------------------------------------------------------------
+   1. TOKENS DE TEMA
+   El atributo data-theme vive en <html>; por defecto "dark".
+   --------------------------------------------------------------------- */
+:root[data-theme="dark"] {
+  --bg:         #08090b;
+  --surface:    #101216;
+  --surface-2:  #171a20;
+  --border:     #23272f;
+  --text:       #eef1f6;
+  --text-dim:   #8b93a2;
+  --accent:     #f59e0b;
+  --done:       #22c55e;
+  --miss:       #3a2026;
+  --today:      #fbbf24;
+
+  --accent-soft: rgba(245, 158, 11, 0.14);
+  --done-soft:   rgba(34, 197, 94, 0.16);
+  --cell-bg:     #1b1f26;
+  --cell-bg-weekend: #15181e;
+  --cell-border: #2b3039;
+  --ink-on-color: #0b1510;
+  --shadow:      0 1px 0 rgba(255, 255, 255, 0.03), 0 10px 30px rgba(0, 0, 0, 0.45);
+  --shadow-soft: 0 6px 18px rgba(0, 0, 0, 0.35);
+  --glow-done:   0 0 0 1px rgba(34, 197, 94, 0.45), 0 0 12px rgba(34, 197, 94, 0.25);
+  --danger:      #f87171;
+  --scrollbar:   #2a2f38;
+}
+
+:root[data-theme="light"] {
+  --bg:         #f4f1ec;
+  --surface:    #ffffff;
+  --surface-2:  #f7f4ef;
+  --border:     #e2dcd2;
+  --text:       #1b1a18;
+  --text-dim:   #6f6a62;
+  --accent:     #b45309;
+  --done:       #15803d;
+  --miss:       #f6dfe0;
+  --today:      #b45309;
+
+  --accent-soft: rgba(180, 83, 9, 0.12);
+  --done-soft:   rgba(21, 128, 61, 0.14);
+  --cell-bg:     #ebe6dd;
+  --cell-bg-weekend: #e1dad0;
+  --cell-border: #d6cfc4;
+  --ink-on-color: #fffdf8;
+  --shadow:      0 1px 2px rgba(60, 50, 35, 0.07), 0 10px 26px rgba(60, 50, 35, 0.09);
+  --shadow-soft: 0 4px 14px rgba(60, 50, 35, 0.08);
+  --glow-done:   0 0 0 1px rgba(21, 128, 61, 0.35);
+  --danger:      #b91c1c;
+  --scrollbar:   #cfc7ba;
+}
+
+/* Medidas y tipografía (independientes del tema) */
+:root {
+  --cell: 26px;              /* lado de la casilla */
+  --cell-gap: 4px;           /* separación entre casillas y entre semanas */
+  --label-w: 236px;          /* ancho de la columna fija de hábitos */
+  --radius: 12px;
+  --radius-sm: 7px;
+  --gutter: 20px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-cond: "Archivo Narrow", "Roboto Condensed", "Helvetica Neue Condensed",
+               "Arial Narrow", system-ui, sans-serif;
+  --speed: 130ms;
+}
+
+/* ---------------------------------------------------------------------
+   2. BASE
+   --------------------------------------------------------------------- */
+*, *::before, *::after { box-sizing: border-box; }
+
+html { background: var(--bg); }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(1100px 520px at 12% -12%, var(--accent-soft), transparent 70%),
+    var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.45;
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, p, ul, ol, figure, fieldset { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+fieldset { border: 0; min-width: 0; }
+legend { padding: 0; }
+
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:disabled { cursor: default; }
+
+/* Foco visible, con el color de acento, en TODO lo interactivo */
+:where(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  left: 12px; top: -48px;
+  z-index: 60;
+  padding: 10px 14px;
+  background: var(--accent);
+  color: var(--ink-on-color);
+  font-weight: 700;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+  transition: top var(--speed) ease;
+}
+.skip-link:focus-visible { top: 12px; }
+
+/* Barras de scroll discretas */
+.grid-scroll, .notes {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar) transparent;
+}
+.grid-scroll::-webkit-scrollbar, .notes::-webkit-scrollbar { height: 10px; width: 10px; }
+.grid-scroll::-webkit-scrollbar-track, .notes::-webkit-scrollbar-track { background: transparent; }
+.grid-scroll::-webkit-scrollbar-thumb, .notes::-webkit-scrollbar-thumb {
+  background: var(--scrollbar);
+  border-radius: 99px;
+}
+
+/* ---------------------------------------------------------------------
+   3. BOTONES Y CAMPOS
+   --------------------------------------------------------------------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 14px;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: background var(--speed) ease, border-color var(--speed) ease,
+              transform var(--speed) ease, color var(--speed) ease;
+}
+.btn:hover:not(:disabled) { background: var(--border); }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:disabled { opacity: 0.45; }
+
+.btn--icon {
+  min-width: 36px;
+  padding: 0 9px;
+  font-size: 14px;
+}
+
+/* Icono del botón de tema: luna en oscuro, sol en claro (ui.js no toca el texto) */
+.btn__icon { line-height: 1; }
+:root[data-theme="dark"]  .btn__icon--sun  { display: none; }
+:root[data-theme="light"] .btn__icon--moon { display: none; }
+
+.btn--accent {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--ink-on-color);
+}
+.btn--accent:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
+
+.btn--danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+  background: transparent;
+}
+.btn--danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 14%, transparent); }
+
+.input {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 11px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--text);
+  transition: border-color var(--speed) ease, background var(--speed) ease;
+}
+.input::placeholder { color: var(--text-dim); opacity: 0.85; }
+.input:hover:not(:disabled) { border-color: var(--cell-border); }
+.input:focus { outline: none; border-color: var(--accent); background: var(--surface); }
+.input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.input:disabled { opacity: 0.5; }
+
+.input--emoji {
+  width: 84px;
+  text-align: center;
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+/* ---------------------------------------------------------------------
+   4. ESTRUCTURA
+   --------------------------------------------------------------------- */
+.app {
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: var(--gutter);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* --- Cabecera --- */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.topbar__brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-cond);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.topbar__mark { color: var(--accent); font-size: 11px; }
+
+.topbar__month {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.month { text-align: center; min-width: 190px; }
+
+.month__name {
+  font-family: var(--font-cond);
+  font-size: clamp(28px, 4vw, 44px);
+  font-weight: 800;
+  line-height: 0.96;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, var(--text), color-mix(in srgb, var(--text) 60%, var(--accent)));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.month__sub {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 5px;
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.month__year {
+  color: var(--accent);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.topbar__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* --- Dos columnas --- */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  align-items: start;
+  gap: 14px;
+}
+.layout__main,
+.layout__side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* --- Tarjetas --- */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-soft);
+  padding: 16px;
+  min-width: 0;
+}
+
+.card__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.card__title {
+  font-family: var(--font-cond);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+.card__title::before {
+  content: "";
+  display: inline-block;
+  width: 3px; height: 12px;
+  margin-right: 9px;
+  vertical-align: -1px;
+  background: var(--accent);
+  border-radius: 2px;
+}
+
+.card__hint {
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+
+.footer {
+  padding: 2px 6px 10px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+/* ---------------------------------------------------------------------
+   5. FRANJA DE ESTADO Y AVISO EFÍMERO
+   ui.js escribe el mensaje en el hijo [data-role="text"], así que el punto
+   indicador sobrevive a cada cambio de estado.
+   --------------------------------------------------------------------- */
+.status-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--text-dim);
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+/* Punto indicador como pseudoelemento: sobrevive aunque ui.js reescriba
+   el contenido de la franja con textContent. */
+.status-bar::before {
+  content: "";
+  flex: none;
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.status-bar__text { min-width: 0; }
+.status-bar.is-warn {
+  border-left-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.status-bar.is-error {
+  border-left-color: var(--danger);
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 70;
+  max-width: min(440px, calc(100vw - 32px));
+  padding: 11px 18px;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  box-shadow: var(--shadow);
+  font-size: 13.5px;
+  text-align: center;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 14px);
+  transition: opacity var(--speed) ease, transform var(--speed) ease,
+              visibility var(--speed) ease;
+}
+.toast.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+
+/* ---------------------------------------------------------------------
+   6. RESUMEN: ANILLO + CIFRAS
+   --------------------------------------------------------------------- */
+.summary {
+  display: grid;
+  grid-template-columns: 136px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+}
+
+.ring-wrap {
+  position: relative;
+  width: 136px;
+  height: 136px;
+}
+
+.ring { width: 100%; height: 100%; display: block; }
+
+.ring__track,
+.ring__value {
+  fill: none;
+  stroke-width: 11;
+}
+.ring__track { stroke: var(--surface-2); }
+
+/* Avance: arranca arriba y crece en sentido horario.
+   dasharray = 314.16 (2·π·50); ui.js solo cambia stroke-dashoffset. */
+.ring__value {
+  stroke: var(--accent);
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 60px 60px;
+  transition: stroke-dashoffset 400ms ease;
+}
+
+.ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  pointer-events: none;
+}
+.ring-center__pct {
+  font-family: var(--font-cond);
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1;
+}
+.ring-center__label {
+  font-size: 9.5px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stat {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  min-width: 0;
+}
+.stat__icon { font-size: 16px; line-height: 1; flex: none; }
+.stat__body { display: flex; flex-direction: column; min-width: 0; }
+.stat__value {
+  font-family: var(--font-cond);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.05;
+}
+.stat__label {
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  line-height: 1.25;
+}
+
+/* Racha: la cifra que más debe llamar la atención */
+.stat--streak {
+  grid-column: 1 / -1;
+  background: linear-gradient(90deg, var(--accent-soft), transparent 70%), var(--surface-2);
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--border));
+}
+.stat--streak .stat__icon { font-size: 22px; }
+.stat--streak .stat__value { font-size: 26px; color: var(--accent); }
+
+/* ---------------------------------------------------------------------
+   7. GRÁFICO DE BARRAS DIARIO
+   Estructura: #daily-chart > .chart-bar (una por día), altura en --h.
+   Cada barra ocupa toda la altura y su relleno es el ::before, así la
+   etiqueta del día puede colgar siempre a la misma altura.
+   --------------------------------------------------------------------- */
+.chart {
+  --plot-h: 170px;
+  --label-h: 18px;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.chart__scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: var(--plot-h);
+  padding-bottom: var(--label-h);
+  font-size: 9.5px;
+  color: var(--text-dim);
+  text-align: right;
+}
+.chart__tick:first-child { transform: translateY(-2px); }
+.chart__tick:last-child { transform: translateY(4px); }
+
+.chart__plot {
+  position: relative;
+  height: var(--plot-h);
+  padding-bottom: var(--label-h);   /* sitio para las etiquetas de día */
+  min-width: 0;
+}
+/* Eje horizontal (0 %), justo bajo las barras */
+.chart__plot::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0;
+  bottom: var(--label-h);
+  border-top: 1px solid var(--border);
+}
+
+.chart__line {
+  position: absolute;
+  left: 0; right: 0;
+  height: 0;
+  border-top: 1px dashed var(--border);
+  pointer-events: none;
+}
+.chart__line--100 {
+  top: 0;
+  border-top-style: solid;
+  border-top-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+}
+.chart__line--50 { top: calc((100% - var(--label-h)) / 2); }
+
+.chart__bars {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  height: 100%;
+}
+
+/* Las barras pueden ir sueltas en #daily-chart o envueltas en .chart-col
+   junto a su etiqueta: las dos formas se dibujan igual. */
+.chart-col {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 3px;
+  display: flex;
+  flex-direction: column;
+}
+
+.chart-bar {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 3px;
+  border-radius: 4px 4px 0 0;
+  transition: background var(--speed) ease;
+}
+.chart-col > .chart-bar { flex: 1 1 auto; width: 100%; }
+.chart-bar::before,
+.chart-bar__fill {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: var(--h, 0%);
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(180deg,
+              color-mix(in srgb, var(--done) 88%, var(--accent)),
+              color-mix(in srgb, var(--done) 48%, transparent));
+  transition: height 220ms ease;
+}
+/* Variante con hijo explícito: <div class="chart-bar"><div class="chart-bar__fill"></div></div> */
+.chart-bar:has(.chart-bar__fill)::before { content: none; }
+
+.chart-bar:hover { background: var(--surface-2); }
+
+.chart-bar.is-today::before,
+.chart-bar.is-today .chart-bar__fill {
+  background: linear-gradient(180deg, var(--today),
+              color-mix(in srgb, var(--today) 45%, transparent));
+}
+.chart-bar.is-future { opacity: 0.35; }
+
+/* Etiqueta del día: solo en el día 1 y cada 5 días, y solo si hay data-day */
+.chart-bar[data-day]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 5px);
+  transform: translateX(-50%);
+  font-size: 9.5px;
+  line-height: 1;
+  color: var(--text-dim);
+}
+.chart-bar:first-child[data-day]::after,
+.chart-bar:nth-child(5n)[data-day]::after { content: attr(data-day); }
+
+/* Variante con etiqueta propia como hijo */
+.chart-bar__label {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 5px);
+  transform: translateX(-50%);
+  font-size: 9.5px;
+  line-height: 1;
+  color: var(--text-dim);
+}
+
+/* ---------------------------------------------------------------------
+   8. REJILLA HÁBITOS × DÍAS  (la pieza central)
+   Fila = [.grid-row__label fija] + [.grid-track con las casillas].
+   Ancho de un grupo de semana = días·(celda+hueco) − hueco, de modo que
+   la cabecera case al píxel con las casillas sin calcular nada en JS.
+   --------------------------------------------------------------------- */
+.card--grid { padding-bottom: 12px; }
+
+.grid-scroll {
+  overflow: auto;
+  max-height: min(72vh, 760px);
+  padding-bottom: 6px;
+  overscroll-behavior-x: contain;
+}
+.grid-scroll:focus-visible { outline-offset: -2px; }
+
+.grid-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  width: max-content;
+  min-width: 100%;
+  background: var(--surface);
+}
+
+.grid-head__row {
+  display: flex;
+  align-items: stretch;
+  gap: var(--cell-gap);
+  width: max-content;
+}
+.grid-head__row--weeks { padding-bottom: 4px; }
+.grid-head__row--days  { padding-bottom: 6px; }
+
+/* Si las celdas vienen envueltas en un .grid-track, display:contents las
+   devuelve al mismo flex que la etiqueta: así valen las dos estructuras. */
+.grid-track { display: contents; }
+
+/* Columna fija: etiqueta de hábito (cuerpo) y hueco de la cabecera */
+.grid-row__label,
+.grid-head__label,
+.grid-head__spacer {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  flex: 0 0 var(--label-w);
+  width: var(--label-w);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--surface);        /* fondo propio y opaco: nada se
+                                        transparenta al scrollear por debajo */
+}
+
+.grid-row__label {
+  height: var(--cell);
+  padding: 0 10px 0 8px;
+  border-left: 3px solid var(--habit-color, var(--accent));
+  border-radius: 0 7px 7px 0;
+  transition: background var(--speed) ease;
+}
+.grid-row:hover .grid-row__label { background: var(--surface-2); }
+
+/* Hueco de la cabecera sobre la columna fija. Lleva también la clase
+   .grid-row__label en algunos cableados: aquí se neutraliza su alto y su
+   borde de color. */
+.grid-head__label,
+.grid-head__spacer {
+  height: auto;
+  border-left: 3px solid transparent;
+  align-items: flex-end;
+  padding: 0 10px 2px 2px;
+  font-family: var(--font-cond);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.grid-head__label--weeks { align-items: center; }
+
+/* Grupo de semana: su ancho sale de --span (o --days) */
+.grid-head__week,
+.week-group {
+  flex: 0 0 calc(var(--span, var(--days, 7)) * (var(--cell) + var(--cell-gap)) - var(--cell-gap));
+  width: calc(var(--span, var(--days, 7)) * (var(--cell) + var(--cell-gap)) - var(--cell-gap));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 2px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-family: var(--font-cond);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.grid-head__week.is-current,
+.week-group.is-current {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--accent-soft);
+}
+
+/* Cabecera de día: inicial sobre el número */
+.grid-head__day,
+.day-head {
+  flex: 0 0 var(--cell);
+  width: var(--cell);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1px;
+  padding-bottom: 2px;
+  line-height: 1;
+}
+.grid-head__letter,
+.day-head__letter {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.grid-head__num,
+.day-head__num {
+  font-family: var(--font-cond);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+}
+.grid-head__day.is-weekend .grid-head__num,
+.day-head.is-weekend .day-head__num { color: var(--text-dim); }
+
+.grid-head__day.is-today .grid-head__num,
+.day-head.is-today .day-head__num {
+  color: var(--ink-on-color);
+  background: var(--today);
+  border-radius: 5px;
+  padding: 1px 4px;
+}
+
+/* Separador de semana: borde izquierdo marcado en el primer día */
+.grid-head__day.is-week-start,
+.day-head.is-week-start,
+.cell.is-week-start {
+  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.grid-head__day.is-week-start,
+.day-head.is-week-start { border-radius: 3px; }
+
+/* --- Cuerpo --- */
+.grid-body {
+  width: max-content;
+  min-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cell-gap);
+  padding-top: 2px;
+}
+
+.grid-row {
+  display: flex;
+  align-items: center;
+  gap: var(--cell-gap);
+  width: max-content;
+}
+
+.grid-row__num,
+.grid-row__index {
+  flex: none;
+  min-width: 15px;
+  font-family: var(--font-cond);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-dim);
+  text-align: right;
+}
+
+.grid-row__emoji { font-size: 14px; margin-right: 5px; }
+
+/* Vale tanto si el nombre es un <span> como si es un <button> que abre el
+   diálogo: bloque con hijos en línea, de modo que el recorte con puntos
+   suspensivos funcione en los dos casos. */
+.grid-row__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: block;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color var(--speed) ease;
+}
+button.grid-row__name { border-radius: 6px; }
+button.grid-row__name:hover { color: var(--accent); }
+.grid-row__text { min-width: 0; }
+
+/* Botones de la etiqueta: editar (⋯) y reordenar (▲ ▼). Aparecen al pasar el
+   puntero o al recibir el foco, para no ensuciar la columna fija. */
+.grid-row__moves {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.grid-row__edit,
+.grid-row__move {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1;
+  opacity: 0;
+  transition: opacity var(--speed) ease, color var(--speed) ease,
+              background var(--speed) ease;
+}
+.grid-row__move { width: 15px; font-size: 8px; }
+.grid-row:hover .grid-row__edit,
+.grid-row:focus-within .grid-row__edit,
+.grid-row__edit:focus-visible { opacity: 1; }
+.grid-row__edit:hover:not(:disabled) { color: var(--accent); background: var(--border); }
+.grid-row__edit:focus-visible { outline-offset: 1px; }
+.grid-row__edit:disabled { opacity: 0; }
+
+/* --- Casillas --- */
+.cell {
+  flex: 0 0 var(--cell);
+  width: var(--cell);
+  height: var(--cell);
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: var(--cell-bg);
+  border: 1px solid var(--cell-border);
+  border-radius: 5px;
+  color: transparent;
+  font-size: 14px;
+  line-height: 1;
+  transition: background var(--speed) ease, border-color var(--speed) ease,
+              transform var(--speed) ease, box-shadow var(--speed) ease;
+}
+.cell:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--cell-bg));
+}
+.cell:active:not(:disabled) { transform: scale(0.88); }
+.cell:disabled { cursor: default; }
+
+.cell.is-weekend { background: var(--cell-bg-weekend); }
+
+.cell.is-done {
+  background: var(--habit-color, var(--done));
+  border-color: color-mix(in srgb, var(--habit-color, var(--done)) 72%, #000);
+  box-shadow: var(--glow-done);
+  color: var(--ink-on-color);
+}
+.cell.is-done::after { content: "✓"; font-weight: 800; }
+.cell.is-done:hover:not(:disabled) {
+  background: var(--habit-color, var(--done));
+  border-color: var(--ink-on-color);
+}
+
+.cell.is-today {
+  box-shadow: 0 0 0 2px var(--today);
+  border-color: var(--today);
+}
+.cell.is-done.is-today { box-shadow: 0 0 0 2px var(--today), var(--glow-done); }
+
+/* El borde de semana debe seguir viéndose en celdas marcadas o de hoy */
+.cell.is-week-start.is-done {
+  box-shadow: inset 2px 0 0 rgba(0, 0, 0, 0.4), var(--glow-done);
+}
+.cell.is-week-start.is-today {
+  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 55%, transparent),
+              0 0 0 2px var(--today);
+}
+.cell.is-week-start.is-done.is-today {
+  box-shadow: inset 2px 0 0 rgba(0, 0, 0, 0.4), 0 0 0 2px var(--today);
+}
+
+.cell.is-future { opacity: 0.42; }
+.cell.is-future:hover:not(:disabled) { opacity: 0.8; }
+
+/* Día pasado sin marcar (gancho opcional) */
+.cell.is-missed {
+  background: var(--miss);
+  border-color: color-mix(in srgb, var(--miss) 60%, var(--cell-border));
+}
+
+/* Estado vacío dentro de la rejilla: visible aunque haya scroll lateral */
+.grid-body > .empty-state,
+.empty-state--grid {
+  position: sticky;
+  left: 0;
+  width: min(520px, 100%);
+  margin: 6px 0;
+}
+
+/* ---------------------------------------------------------------------
+   9. PROGRESO GENERAL (barras horizontales)
+   .progress-row = nombre + .bar(.bar__fill) + % + cumplidos/días + racha
+   --------------------------------------------------------------------- */
+.progress-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.progress-list > li { list-style: none; }
+
+.progress-item { min-width: 0; }
+
+.progress-item__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 5px;
+}
+
+.progress-item__name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.progress-item__emoji { flex: none; line-height: 1; }
+.progress-item__text {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.progress-item__pct {
+  flex: none;
+  font-family: var(--font-cond);
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--habit-color, var(--accent));
+}
+
+.bar {
+  position: relative;
+  height: 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.bar__fill {
+  width: var(--w, 0%);
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg,
+              color-mix(in srgb, var(--habit-color, var(--done)) 65%, var(--accent)),
+              var(--habit-color, var(--done)));
+  transition: width 260ms ease;
+}
+
+.progress-item__meta {
+  margin-top: 4px;
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+/* Variante plana (sin .progress-item__head): nombre, barra, %, cuenta y racha
+   como hermanos. Se colocan por áreas, así el orden del DOM no importa. */
+.progress-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "name  pct"
+    "bar   bar"
+    "count streak";
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.progress-row__name {
+  grid-area: name;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.progress-row__emoji { flex: none; line-height: 1; }
+.progress-row__text {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.progress-row__pct {
+  grid-area: pct;
+  justify-self: end;
+  font-family: var(--font-cond);
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--accent);
+}
+.progress-row .bar { grid-area: bar; }
+.progress-row__count {
+  grid-area: count;
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.progress-row__count::after { content: " días"; }
+.progress-row__streak {
+  grid-area: streak;
+  justify-self: end;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------
+   10. OBJETIVOS DEL MES
+   -------------------------------------------------------------------- */
+.goals {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.goal {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  transition: border-color var(--speed) ease, background var(--speed) ease;
+}
+.goal:hover { border-color: var(--cell-border); }
+
+.goal input[type="checkbox"],
+.goal__check {
+  flex: none;
+  width: 17px; height: 17px;
+  margin: 0;
+  accent-color: var(--done);
+  cursor: pointer;
+}
+.goal input[type="checkbox"]:disabled { cursor: default; }
+
+.goal__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13.5px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.goal__delete,
+.goal__del {
+  flex: none;
+  width: 22px; height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: var(--text-dim);
+  font-size: 12px;
+  opacity: 0;
+  transition: opacity var(--speed) ease, color var(--speed) ease, background var(--speed) ease;
+}
+.goal:hover .goal__delete,
+.goal:hover .goal__del,
+.goal__delete:focus-visible,
+.goal__del:focus-visible { opacity: 1; }
+.goal__delete:hover,
+.goal__del:hover { color: var(--danger); background: var(--border); }
+
+.goal.is-done {
+  background: var(--done-soft);
+  border-color: color-mix(in srgb, var(--done) 35%, var(--border));
+}
+.goal.is-done .goal__text { color: var(--text-dim); text-decoration: line-through; }
+
+.goal-add {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.goal-add .input { flex: 1 1 auto; min-width: 0; }
+
+/* --------------------------------------------------------------------
+   11. NOTAS
+   -------------------------------------------------------------------- */
+.notes {
+  width: 100%;
+  min-height: 104px;
+  max-height: 420px;
+  padding: 11px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.55;
+  resize: vertical;
+  field-sizing: content;   /* crece con el contenido donde esté soportado */
+}
+.notes::placeholder { color: var(--text-dim); opacity: 0.85; }
+.notes:focus { outline: none; border-color: var(--accent); background: var(--surface); }
+.notes:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.notes:disabled { opacity: 0.55; }
+
+/* --------------------------------------------------------------------
+   12. DIÁLOGO DE HÁBITO
+   -------------------------------------------------------------------- */
+.dialog {
+  width: min(430px, calc(100vw - 32px));
+  padding: 0;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.dialog::backdrop {
+  background: rgba(0, 0, 0, 0.62);
+  backdrop-filter: blur(3px);
+}
+
+.dialog__form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+}
+
+.dialog__title {
+  font-family: var(--font-cond);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field__label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.field__hint { font-size: 11px; color: var(--text-dim); }
+
+.colors { display: flex; flex-direction: column; gap: 8px; }
+.colors__grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.swatch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.swatch input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.swatch__dot {
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  background: var(--c, var(--accent));
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+  transition: transform var(--speed) ease, box-shadow var(--speed) ease;
+}
+.swatch:hover .swatch__dot { transform: scale(1.1); }
+.swatch input:checked ~ .swatch__dot {
+  transform: scale(1.1);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--c, var(--accent));
+}
+.swatch input:focus-visible ~ .swatch__dot {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+}
+
+/* Los 8 colores de AppLogic.PALETTE, atados al value de cada radio */
+.swatch input[value="#22c55e"] ~ .swatch__dot { --c: #22c55e; }
+.swatch input[value="#f59e0b"] ~ .swatch__dot { --c: #f59e0b; }
+.swatch input[value="#ef4444"] ~ .swatch__dot { --c: #ef4444; }
+.swatch input[value="#3b82f6"] ~ .swatch__dot { --c: #3b82f6; }
+.swatch input[value="#8b5cf6"] ~ .swatch__dot { --c: #8b5cf6; }
+.swatch input[value="#ec4899"] ~ .swatch__dot { --c: #ec4899; }
+.swatch input[value="#14b8a6"] ~ .swatch__dot { --c: #14b8a6; }
+.swatch input[value="#94a3b8"] ~ .swatch__dot { --c: #94a3b8; }
+
+.dialog__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.dialog__spacer { flex: 1 1 auto; }
+
+/* --------------------------------------------------------------------
+   13. ESTADOS VACÍOS
+   -------------------------------------------------------------------- */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 22px 16px;
+  background: var(--surface-2);
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 12.5px;
+}
+.empty-state__icon { font-size: 22px; line-height: 1; }
+.empty-state__title {
+  font-family: var(--font-cond);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+.empty-state__text { max-width: 42ch; }
+
+/* --------------------------------------------------------------------
+   14. RESPONSIVE
+   ≥1100 px: dos columnas · 700–1100 px: una columna · <700 px: móvil
+   -------------------------------------------------------------------- */
+@media (max-width: 1280px) {
+  :root { --label-w: 208px; }
+  .layout { grid-template-columns: minmax(0, 1fr) 330px; }
+}
+
+@media (max-width: 1100px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .layout__side {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .card--summary { grid-column: 1 / -1; }
+}
+
+@media (max-width: 860px) {
+  .topbar {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    text-align: center;
+  }
+  .topbar__brand { order: -1; }
+  .topbar__actions { justify-content: center; }
+  .layout__side { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 700px) {
+  :root {
+    --cell: 22px;
+    --cell-gap: 3px;
+    --label-w: 150px;
+    --gutter: 12px;
+  }
+  .app { gap: 10px; }
+  .card { padding: 12px; border-radius: 10px; }
+  .month__name { letter-spacing: 0.05em; }
+  .summary { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .stats { width: 100%; }
+  .grid-row__text, .grid-row__name > span:last-child { font-size: 12px; }
+  .grid-row__edit, .grid-row__move { opacity: 1; }   /* en táctil no hay hover */
+  .goal__delete, .goal__del { opacity: 1; }
+  .chart { grid-template-columns: 26px minmax(0, 1fr); --plot-h: 140px; }
+  .grid-scroll { max-height: none; }
+  .dialog__actions { flex-wrap: wrap; }
+  .dialog__spacer { display: none; }
+  .btn--danger { order: 3; width: 100%; }
+}
+
+@media (max-width: 400px) {
+  :root { --label-w: 142px; }
+  .topbar__actions .btn { flex: 1 1 auto; }
+  .month { min-width: 0; }
+}
+
+/* Sin animaciones si la persona las ha desactivado */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* --------------------------------------------------------------------
+   15. UTILIDADES (al final a propósito)
+   -------------------------------------------------------------------- */
+/* .is-hidden y [hidden] usan !important porque deben poder ocultar
+   elementos cuyo display propio es flex o grid (tarjetas, estados vacíos). */
+.is-hidden,
+[hidden] { display: none !important; }
+
+/* ---------------------------------------------------------------------
+   ACCESO (solo en la versión alojada fuera de Claude)
+   Capa a pantalla completa mientras no hay sesión iniciada.
+   --------------------------------------------------------------------- */
+.auth {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--bg);
+}
+.auth[hidden] { display: none; }
+
+/* Mientras no hay sesión, el fondo no debe poder tocarse ni leerse. */
+:root.is-signed-out body { overflow: hidden; }
+
+.auth__card {
+  width: min(420px, 100%);
+  padding: 28px 26px 24px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.45);
+  text-align: left;
+}
+.auth__brand {
+  margin: 0 0 18px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.auth__title {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: var(--text);
+}
+.auth__text {
+  margin: 0 0 20px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text-dim);
+}
+.auth__form { display: flex; flex-direction: column; gap: 10px; }
+.auth__form .btn { justify-content: center; padding-block: 10px; }
+.auth__message {
+  margin: 14px 0 0;
+  min-height: 1.2em;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+.auth__message.is-error { color: var(--miss, #ef4444); }
+
+/* Correo de la sesión y botón de salir, en la barra superior. */
+.topbar__who {
+  max-width: 16ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+@media (max-width: 760px) { .topbar__who { display: none; } }

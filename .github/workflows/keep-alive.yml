@@ -1,0 +1,49 @@
+# Mantiene despierto el proyecto gratuito de Supabase.
+#
+# El plan gratuito pausa un proyecto tras 7 días sin actividad en la base de
+# datos. Este flujo hace una consulta mínima dos veces por semana, así el
+# contador nunca llega a los 7 días aunque te vayas de viaje.
+#
+# Qué hay que configurar una sola vez, en el repositorio:
+#   Settings → Secrets and variables → Actions → New repository secret
+#     SUPABASE_URL       https://xxxxx.supabase.co
+#     SUPABASE_ANON_KEY  eyJ...
+#
+# La consulta se hace sin sesión: con RLS activo no devuelve ninguna fila,
+# solo toca la base de datos para que cuente como actividad.
+#
+# Nota: GitHub desactiva los flujos programados de un repositorio público
+# tras 60 días sin commits. Si eso pasa, se reactiva con un clic desde la
+# pestaña Actions.
+
+name: Keep-alive Supabase
+
+on:
+  schedule:
+    # Lunes y jueves a las 12:17 UTC (07:17 en Lima).
+    - cron: "17 12 * * 1,4"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar la base de datos
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "Faltan los secretos SUPABASE_URL y SUPABASE_ANON_KEY."
+            exit 1
+          fi
+          code=$(curl -s -o /dev/null -w '%{http_code}' \
+            "${SUPABASE_URL%/}/rest/v1/habits?select=id&limit=1" \
+            -H "apikey: ${SUPABASE_ANON_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_ANON_KEY}")
+          echo "Respuesta HTTP: $code"
+          # 200 (lista vacía por RLS) y 401/403 valen: la base de datos respondió.
+          case "$code" in
+            200|401|403) echo "Proyecto despierto." ;;
+            *) echo "Respuesta inesperada."; exit 1 ;;
+          esac
